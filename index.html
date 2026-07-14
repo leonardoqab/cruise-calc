@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>inCruises Круиз Калькуляторы</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .gradient-card { background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+    <div class="max-w-xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+        <div class="gradient-card p-6 text-white text-center">
+            <h1 class="text-2xl font-bold mb-1">inCruises Калькуляторы</h1>
+            <p class="opacity-90 text-sm">Нақты есептеу жүйесі</p>
+        </div>
+
+        <div class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700">Круиз бағасы ($)</label>
+                <input type="number" id="cruisePrice" value="1600" 
+                       class="mt-1 block w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700">Мүшелік жоспары</label>
+                <select id="membershipPlan" class="mt-1 block w-full p-3 border border-gray-300 rounded-lg">
+                    <option value="premium">Premium (800 басы, 500/ай)</option>
+                    <option value="classic">Classic (350 басы, 200/ай)</option>
+                    <option value="starter">Starter (100 басы, 50/ай)</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700">Неше ай мүше болдыңыз?</label>
+                <input type="number" id="activeMonths" value="10" min="1"
+                       class="mt-1 block w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+            </div>
+
+            <button onclick="calculate()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition-all">
+                Есептеу
+            </button>
+
+            <div id="results" class="hidden space-y-4 border-t pt-6 mt-4">
+                <div class="p-4 bg-gray-50 rounded-lg text-center">
+                    <p class="text-sm text-gray-600">Барлық жиналған RP:</p>
+                    <p id="resTotalPoints" class="text-2xl font-bold text-blue-900">-</p>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="p-4 bg-blue-50 rounded-lg border border-blue-100">
+                        <p class="text-xs text-blue-600 uppercase font-bold text-center">Картадан (USD)</p>
+                        <p id="resCash" class="text-xl font-bold text-blue-900 text-center">-</p>
+                    </div>
+                    <div class="p-4 bg-green-50 rounded-lg border border-green-100">
+                        <p class="text-xs text-green-600 uppercase font-bold text-center">RP қолданылады</p>
+                        <p id="resPointsUsed" class="text-xl font-bold text-green-900 text-center">-</p>
+                    </div>
+                </div>
+                <div id="statusMsg" class="p-3 text-sm text-center rounded-lg italic font-medium"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function calculate() {
+            const price = parseFloat(document.getElementById('cruisePrice').value);
+            const plan = document.getElementById('membershipPlan').value;
+            const months = parseInt(document.getElementById('activeMonths').value) || 0;
+            
+            if (months <= 0) return;
+
+            // 1. Кесте бойынша RP есептеу (Start + (Months-1) * Monthly)
+            const plans = {
+                premium: { start: 800, add: 500 },
+                classic: { start: 350, add: 200 },
+                starter: { start: 100, add: 50 }
+            };
+            
+            const p = plans[plan];
+            const totalRP = p.start + (months - 1) * p.add;
+            
+            let cashDue = 0;
+            let usedRP = 0;
+            let msg = "";
+            let msgColor = "";
+
+            // 2. ШАРТ: Круизді толық RP-мен жабу үшін 1.5 есе RP керек (Price * 1.5)
+            const requiredRP = price * 1.5;
+
+            // 3. ҚАТАҢ ЛОГИКА:
+            // Егер months >= 10 ЖӘНЕ totalRP >= requiredRP болса ғана -> 0$ доплата, толық RP.
+            // Қалған барлық жағдайда -> 50/50 (price/2 картадан, price/2 RP).
+            
+            if (months >= 10 && totalRP >= requiredRP) {
+                // Толық RP жағдайы (1.5x)
+                cashDue = 0;
+                usedRP = requiredRP; // 1.5x мөлшерінде қолданылады
+                msg = "RP жеткілікті: Круизді толық ұпаймен (1.5x ережесі) жабуға болады!";
+                msgColor = "text-green-700 bg-green-50";
+            } else {
+                // 50/50 жағдайы
+                cashDue = price / 2;
+                usedRP = price / 2;
+                msg = "RP жеткіліксіз немесе 10 айдан аз: 50/50 (Карта/RP) шарты қолданылады.";
+                msgColor = "text-orange-700 bg-orange-50";
+            }
+
+            // Нәтижені экранға шығару
+            document.getElementById('resTotalPoints').innerText = totalRP.toLocaleString() + " RP";
+            document.getElementById('resCash').innerText = "$" + cashDue.toFixed(2);
+            document.getElementById('resPointsUsed').innerText = usedRP.toLocaleString() + " RP";
+            
+            const statusEl = document.getElementById('statusMsg');
+            statusEl.innerText = msg;
+            statusEl.className = "p-3 text-sm text-center rounded-lg italic font-medium " + msgColor;
+            
+            document.getElementById('results').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
